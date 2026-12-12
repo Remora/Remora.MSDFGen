@@ -182,6 +182,15 @@ public abstract class EdgeSegment
     /// <returns>The non-zero sign of the given value.</returns>
     protected static int NonZeroSign(double value)
     {
+        // Math.Sign throws on NaN. NaN reaches this point from the Newton refinement loop in
+        // CubicSegment.GetSignedDistance, where a degenerate (near zero-length) cubic makes the
+        // denominator 0/0. Dense vectorizer output contains many such cubics, so treat NaN as zero
+        // instead of aborting the whole distance field.
+        if (double.IsNaN(value))
+        {
+            return 1;
+        }
+
         var result = Math.Sign(value);
         return result == 0 ? 1 : result;
     }
