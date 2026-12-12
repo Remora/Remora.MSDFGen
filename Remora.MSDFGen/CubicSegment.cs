@@ -82,8 +82,8 @@ public class CubicSegment : SplineSegment
 
         return normalizedEdgeDistance switch
         {
-            0 => _p2 - _start,
-            1 => _end - _p1,
+            0 => _p2 != _start ? _p2 - _start : _end - _start,
+            1 => _end != _p1 ? _end - _p1 : _end - _start,
             _ => tangent
         };
     }
@@ -97,6 +97,11 @@ public class CubicSegment : SplineSegment
         var @as = _end - _p2 - (_p2 - _p1) - br;
 
         var startDirection = GetDirection(0);
+        if (startDirection == Vector2.Zero && _end == _start && _p1 == _start && _p2 == _start)
+        {
+            normalizedEdgeDistance = 0;
+            return new SignedDistance(qa.Length(), 0);
+        }
         double minDistance = NonZeroSign(startDirection.Cross(qa)) * qa.Length();
         normalizedEdgeDistance = -Vector2.Dot(qa, startDirection) / Vector2.Dot(startDirection, startDirection);
 
