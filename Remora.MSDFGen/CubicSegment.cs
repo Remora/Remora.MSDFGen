@@ -52,7 +52,7 @@ public class CubicSegment : SplineSegment
             Vector2.Lerp
             (
                 Vector2.Lerp(_start, _p1, (float)normalizedEdgeDistance),
-                _p1,
+                p12,
                 (float)normalizedEdgeDistance
             ),
             Vector2.Lerp
@@ -115,37 +115,49 @@ public class CubicSegment : SplineSegment
                                      Vector2.Dot(startDirection, startDirection);
         }
 
-        for (var i = 0; i < 4; i++)
+        // Match msdfgen's five starting positions and four Newton refinements.
+        for (var i = 0; i <= 4; i++)
         {
-            var t = (double)i / 4;
-            var step = 0;
-            while (true)
+            double t = i / 4.0;
+            var qe = qa + 3 * (float)t * ab + 3 * (float)(t * t) * br + (float)(t * t * t) * @as;
+            var d1 = 3 * ab + 6 * (float)t * br + 3 * (float)(t * t) * @as;
+            var d2 = 6 * br + 6 * (float)t * @as;
+            double denominator = Vector2.Dot(d1, d1) + Vector2.Dot(qe, d2);
+            if (Math.Abs(denominator) < 1e-20)
             {
-                var qpt = GetPoint(t) - origin;
-                double stepDistance = NonZeroSign(GetDirection(t).Cross(qpt)) * qpt.Length();
+                continue;
+            }
+            double improvedT = t - Vector2.Dot(qe, d1) / denominator;
+            if (!(improvedT > 0 && improvedT < 1))
+            {
+                continue;
+            }
 
-                if (Math.Abs(stepDistance) < Math.Abs(minDistance))
-                {
-                    minDistance = stepDistance;
-                    normalizedEdgeDistance = t;
-                }
-
-                if (step == 4)
-                {
-                    break;
-                }
-
-                var d1 = (3 * @as * (float)(normalizedEdgeDistance * normalizedEdgeDistance)) +
-                         (6 * br * (float)normalizedEdgeDistance) + (3 * ab);
-
-                var d2 = (6 * @as * (float)normalizedEdgeDistance) + (6 * br);
-                t -= Vector2.Dot(qpt, d1) / (Vector2.Dot(d1, d1) + Vector2.Dot(qpt, d2));
-                if (normalizedEdgeDistance is < 0 or > 1)
+            var remainingSteps = 4;
+            do
+            {
+                t = improvedT;
+                qe = qa + 3 * (float)t * ab + 3 * (float)(t * t) * br + (float)(t * t * t) * @as;
+                d1 = 3 * ab + 6 * (float)t * br + 3 * (float)(t * t) * @as;
+                if (--remainingSteps == 0)
                 {
                     break;
                 }
+                d2 = 6 * br + 6 * (float)t * @as;
+                denominator = Vector2.Dot(d1, d1) + Vector2.Dot(qe, d2);
+                if (Math.Abs(denominator) < 1e-20)
+                {
+                    break;
+                }
+                improvedT = t - Vector2.Dot(qe, d1) / denominator;
+            }
+            while (improvedT > 0 && improvedT < 1);
 
-                step++;
+            double candidateDistance = qe.Length();
+            if (candidateDistance < Math.Abs(minDistance))
+            {
+                minDistance = NonZeroSign(d1.Cross(qe)) * candidateDistance;
+                normalizedEdgeDistance = t;
             }
         }
 
